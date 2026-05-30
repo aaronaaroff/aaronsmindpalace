@@ -113,7 +113,7 @@
                     }
                       , e = new g.default
                       , r = new y.default(10,13);
-                    p = new b.default(r,""),
+                    p = window._cloth = new b.default(r,""),
                     e.scene.add(p.mesh),
                     t(),
                     $(document).on({
@@ -19920,6 +19920,7 @@
             value: function(t) {
                 var e = new a.TextureLoader;
                 this.clothTexture = e.load(t),
+                this.clothTexture.minFilter = a.LinearFilter,
                 this.clothTexture.anisotropy = 16,
                 this.uniforms = {
                     texture: {

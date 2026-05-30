@@ -6,6 +6,7 @@
     <link rel="dns-prefetch" href="//www.google-analytics.com">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
     <link rel="canonical" href="https://aaronsmindpalace.com" />
+    <link rel="icon" type="image/svg+xml" href="./assets/images/favicon.svg">
     <title>Aarons Mind Palace</title>
     <meta name="description" content="">
     <meta name="robots" content="index,follow" />
@@ -65,7 +66,7 @@
                         Resume </a>
                 </div> -->
                 <div class="project-title" data-id="resume">
-                    <a href="https://aaronsmindpalace.com/work/content/Resume2025.pdf" rel="noopener noreferrer" 
+                    <a href="https://aaronsmindpalace.com/work/content/Resume2026.pdf" rel="noopener noreferrer" 
                         data-id="resume" data-title="Resume" data-target="project">
                         Resume </a>
                 </div>
@@ -81,7 +82,13 @@
                         data-title="Vuzik" data-target="project">
                         Vüzik </a>
                 </div>
-    
+
+                <div class="project-title" data-id="handwriting" style="font-size:7vw;">
+                    <a href="https://handwriting-animator.vercel.app" data-id="handwriting"
+                        data-title="Handwriting Animator" data-target="project">
+                        Handwriting Animator </a>
+                </div>
+
             </div>
     
             <div id="projects-images">
@@ -112,18 +119,24 @@
                         data-src=".\assets\images\Vuzik-low.jpg"
                         height="100%" width="auto">
                 </div>
+
+                <div class="project-image" data-id="handwriting">
+                    <img class="high lazyload"
+                        data-src=".\assets\images\animatedHandwriting\frame_00151.png"
+                        alt="Handwriting Animator" height="100%" width="auto">
+                </div>
             </div>
     
             <div id="projects-numbers">
     
                 <div class="project-link">
-                    <!-- <a href="https://aaronsmindpalace.com/work/content/Resume2025.pdf" rel="noopener noreferrer" data-id="resume"
+                    <!-- <a href="https://aaronsmindpalace.com/work/content/Resume2026.pdf" rel="noopener noreferrer" data-id="resume"
                         data-flag=".\assets\images\linked-in-headshot.jpg"
                         data-title="Resume" data-target="project">
                         <div class="project-number">
                             1 </div>
                     </a> -->
-                    <a href="https://aaronsmindpalace.com/work/content/Resume2025.pdf" rel="noopener noreferrer"
+                    <a href="https://aaronsmindpalace.com/work/content/Resume2026.pdf" rel="noopener noreferrer"
                         data-id="resume" data-flag=".\assets\images\linked-in-headshot.jpg"
                         data-title="Resume" data-target="project">
                         <div class="project-number">
@@ -149,7 +162,16 @@
                             3 </div>
                     </a>
                 </div>
-    
+
+                <div class="project-link">
+                    <a href="https://handwriting-animator.vercel.app" data-id="handwriting"
+                        data-flag=".\assets\images\animatedHandwriting\frame_00000.png"
+                        data-title="Handwriting Animator" data-target="project">
+                        <div class="project-number">
+                            4 </div>
+                    </a>
+                </div>
+
             </div>
     
             <nav id="menu-mobile">
@@ -176,5 +198,88 @@
 	</script>
 	<script src="https://aaronsmindpalace.com/assets/js/plugins.js"></script>
     <script src="https://aaronsmindpalace.com/assets/js/app.cloth.bundle.js"></script>
+    <script>
+    (function() {
+        var totalFrames = 152;
+        var frames = [];
+        var loaded = false;
+        var loadCount = 0;
+        var padColor = '#FFF8B0';
+        var lineColor = '#89CFF0';
+        var marginColor = '#E88488';
+
+        function createPadTexture(img) {
+            var w = img.width, h = img.height;
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+
+            // Yellow background
+            ctx.fillStyle = padColor;
+            ctx.fillRect(0, 0, w, h);
+
+            // Horizontal ruled lines
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 2;
+            var spacing = h / 16;
+            for (var y = spacing; y < h; y += spacing) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // Red margin line
+            ctx.strokeStyle = marginColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.08, 0);
+            ctx.lineTo(w * 0.08, h);
+            ctx.stroke();
+
+            // Draw handwriting on top
+            ctx.drawImage(img, 0, 0);
+
+            var tex = new THREE.Texture(canvas);
+            tex.minFilter = THREE.LinearFilter;
+            tex.anisotropy = 16;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // Preload all frames
+        for (var i = 0; i < totalFrames; i++) {
+            (function(idx) {
+                var pad = ('00000' + idx).slice(-5);
+                var img = new Image();
+                img.onload = function() {
+                    frames[idx] = createPadTexture(img);
+                    loadCount++;
+                    if (loadCount === totalFrames) loaded = true;
+                };
+                img.src = './assets/images/animatedHandwriting/frame_' + pad + '.png';
+            })(i);
+        }
+
+        var animInterval;
+        $(document).on('mouseenter', '.project-link a', function() {
+            clearInterval(animInterval);
+            if ($(this).data('id') === 'handwriting' && window._cloth && loaded) {
+                var frame = 0;
+                window._cloth.material.map = frames[0];
+                window._cloth.material.needsUpdate = true;
+                animInterval = setInterval(function() {
+                    if (frame >= totalFrames) { clearInterval(animInterval); return; }
+                    window._cloth.material.map = frames[frame];
+                    frame++;
+                }, 40);
+            }
+        });
+        $(document).on('mouseleave', '.project-link a', function() {
+            clearInterval(animInterval);
+        });
+    })();
+    </script>
 </body>
 </html>
