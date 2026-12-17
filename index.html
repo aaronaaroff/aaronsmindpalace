@@ -22,7 +22,6 @@
     <meta itemprop="description" content="">
     
     <link rel="stylesheet" href="https://aaronsmindpalace.com/assets/css/build/build.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/2.1.1/jquery.min.js"></script>
     <script src="https://aaronsmindpalace.com/assets/js/jquery.min.js"></script>
 
 </head>
@@ -122,7 +121,7 @@
 
                 <div class="project-image" data-id="handwriting">
                     <img class="high lazyload"
-                        data-src=".\assets\images\animatedHandwriting\frame_00151.png"
+                        data-src=".\assets\images\animatedHandwriting\frame_00151.webp"
                         alt="Handwriting Animator" height="100%" width="auto">
                 </div>
             </div>
@@ -165,7 +164,7 @@
 
                 <div class="project-link">
                     <a href="https://handwriting-animator.vercel.app" data-id="handwriting"
-                        data-flag=".\assets\images\animatedHandwriting\frame_00000.png"
+                        data-flag=".\assets\images\animatedHandwriting\frame_00000.webp"
                         data-title="Handwriting Animator" data-target="project">
                         <div class="project-number">
                             4 </div>
@@ -191,7 +190,6 @@
     
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r79/three.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/ScrollMagic/2.0.7/ScrollMagic.min.js"></script>
     <script>
 		var $sitetitle = 'Aaron\'s Mind Palace';
@@ -202,18 +200,39 @@
     (function() {
         var totalFrames = 152;
         var frames = [];
-        var loaded = false;
-        var loadCount = 0;
+        var preloading = false;
+        var canvas, ctx, texture;
         var padColor = '#FFF8B0';
         var lineColor = '#89CFF0';
         var marginColor = '#E88488';
 
-        function createPadTexture(img) {
+        // Fetch frames only after the page has finished loading, so they never block first paint
+        function preloadFrames() {
+            if (preloading) return;
+            preloading = true;
+            for (var i = 0; i < totalFrames; i++) {
+                (function(idx) {
+                    var pad = ('00000' + idx).slice(-5);
+                    var img = new Image();
+                    img.onload = function() { frames[idx] = img; };
+                    img.src = './assets/images/animatedHandwriting/frame_' + pad + '.webp';
+                })(i);
+            }
+        }
+
+        // Draw a frame onto a single shared legal pad canvas
+        function drawFrame(img) {
             var w = img.width, h = img.height;
-            var canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            var ctx = canvas.getContext('2d');
+            if (!canvas) {
+                canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                ctx = canvas.getContext('2d');
+                // Reuse the cloth bundle's THREE.Texture rather than loading three.js a second time
+                texture = new window._cloth.material.map.constructor(canvas);
+                texture.minFilter = 1006; // THREE.LinearFilter
+                texture.anisotropy = 16;
+            }
 
             // Yellow background
             ctx.fillStyle = padColor;
@@ -221,7 +240,7 @@
 
             // Horizontal ruled lines
             ctx.strokeStyle = lineColor;
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1;
             var spacing = h / 16;
             for (var y = spacing; y < h; y += spacing) {
                 ctx.beginPath();
@@ -232,7 +251,7 @@
 
             // Red margin line
             ctx.strokeStyle = marginColor;
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(w * 0.08, 0);
             ctx.lineTo(w * 0.08, h);
@@ -240,41 +259,29 @@
 
             // Draw handwriting on top
             ctx.drawImage(img, 0, 0);
-
-            var tex = new THREE.Texture(canvas);
-            tex.minFilter = THREE.LinearFilter;
-            tex.anisotropy = 16;
-            tex.needsUpdate = true;
-            return tex;
+            texture.needsUpdate = true;
         }
 
-        // Preload all frames
-        for (var i = 0; i < totalFrames; i++) {
-            (function(idx) {
-                var pad = ('00000' + idx).slice(-5);
-                var img = new Image();
-                img.onload = function() {
-                    frames[idx] = createPadTexture(img);
-                    loadCount++;
-                    if (loadCount === totalFrames) loaded = true;
-                };
-                img.src = './assets/images/animatedHandwriting/frame_' + pad + '.png';
-            })(i);
-        }
+        $(window).on('load', preloadFrames);
 
         var animInterval;
         $(document).on('mouseenter', '.project-link a', function() {
             clearInterval(animInterval);
-            if ($(this).data('id') === 'handwriting' && window._cloth && loaded) {
-                var frame = 0;
-                window._cloth.material.map = frames[0];
-                window._cloth.material.needsUpdate = true;
-                animInterval = setInterval(function() {
-                    if (frame >= totalFrames) { clearInterval(animInterval); return; }
-                    window._cloth.material.map = frames[frame];
-                    frame++;
-                }, 40);
-            }
+            if ($(this).data('id') !== 'handwriting' || !window._cloth) return;
+            preloadFrames();
+            var frame = 0;
+            animInterval = setInterval(function() {
+                if (frame >= totalFrames) { clearInterval(animInterval); return; }
+                // Skip frames that haven't arrived yet and hold the last one drawn
+                if (frames[frame]) {
+                    drawFrame(frames[frame]);
+                    if (window._cloth.material.map !== texture) {
+                        window._cloth.material.map = texture;
+                        window._cloth.material.needsUpdate = true;
+                    }
+                }
+                frame++;
+            }, 40);
         });
         $(document).on('mouseleave', '.project-link a', function() {
             clearInterval(animInterval);
